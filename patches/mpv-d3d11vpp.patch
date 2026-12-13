@@ -1,0 +1,33 @@
+Build the d3d11vpp filter only together with the D3D11 video output.
+
+The filter calls helpers from video/out/gpu/d3d11_helpers.c, which is compiled only when the
+"d3d11" feature is on. With -Dd3d-hwaccel=enabled -Dd3d11=disabled (hardware decoding for an
+OpenGL renderer) mpv 0.42.0 does not link. Nothing is lost: without the D3D11 output no
+D3D11 frame ever reaches the filter chain.
+
+--- a/meson.build
++++ b/meson.build
+@@ -1435,8 +1435,10 @@
+ )
+ features += {'d3d-hwaccel': d3d_hwaccel.allowed()}
+ if features['d3d-hwaccel']
+-    sources += files('video/d3d.c',
+-                     'video/filter/vf_d3d11vpp.c')
++    sources += files('video/d3d.c')
++endif
++if features['d3d-hwaccel'] and features['d3d11']
++    sources += files('video/filter/vf_d3d11vpp.c')
+ endif
+ 
+ amf = cc.has_header('AMF/core/Factory.h', required:
+--- a/filters/user_filters.c
++++ b/filters/user_filters.c
+@@ -98,7 +98,7 @@
+ #if HAVE_VAAPI
+     &vf_vavpp,
+ #endif
+-#if HAVE_D3D_HWACCEL
++#if HAVE_D3D_HWACCEL && HAVE_D3D11
+     &vf_d3d11vpp,
+ #endif
+ #if HAVE_AMF

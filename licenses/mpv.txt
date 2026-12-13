@@ -1,0 +1,6 @@
+Copyright (c) 2000-2026 mpv/MPlayer/mplayer2 projects
+
+Licensed under the GNU Lesser General Public License, version 2.1 or later (text below).
+mpv was built with -Dgpl=false, which leaves out its GPL-only files.
+
+This build is modified: the changes are in the patches/ folder of the source bundle.

@@ -1,0 +1,5 @@
+Copyright (C) 1999, 2000, 2017 Dov Grobgeld
+Copyright (C) 2001, 2002, 2004, 2005 Behdad Esfahbod
+Copyright (C) 2004 Sharif FarsiWeb, Inc.
+
+Licensed under the GNU Lesser General Public License, version 2.1 or later (text below).

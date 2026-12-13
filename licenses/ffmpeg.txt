@@ -1,0 +1,6 @@
+Copyright (c) 2000-2026 the FFmpeg developers
+
+Licensed under the GNU Lesser General Public License, version 2.1 or later (text below).
+FFmpeg was configured without its GPL, version 3 and non-free options.
+
+This software is based in part on the work of the Independent JPEG Group.
