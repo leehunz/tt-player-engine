@@ -6,7 +6,7 @@
 #   ./build.sh clean      remove build/ (the downloads in cache/ are kept)
 #
 # Windows: run it through build.ps1, which sets up a private MSYS2 (CLANG64) environment.
-# macOS:   needs Xcode command line tools and `brew install meson ninja nasm pkgconf`.
+# macOS:   needs Xcode command line tools and `brew install python ninja nasm pkgconf`.
 #
 # Two rules keep the library under the LGPL. scripts/check.sh fails the build if either is broken:
 #   - FFmpeg is configured without --enable-gpl, --enable-version3 and --enable-nonfree.
@@ -209,7 +209,8 @@ build_mpv() {
         options=(-Dwasapi=enabled -Dwin32-threads=enabled -Dd3d-hwaccel=enabled -Dd3d9-hwaccel=enabled
             -Dcuda-hwaccel=enabled -Dcuda-interop=enabled "-Dc_link_args=-static" "-Dcpp_link_args=-static")
     else
-        options=(-Dcoreaudio=enabled -Dcocoa=enabled -Dgl-cocoa=enabled -Dvideotoolbox-gl=enabled)
+        # b_lundef: report missing functions when linking, not when an application loads the library.
+        options=(-Dcoreaudio=enabled -Dcocoa=enabled -Dgl-cocoa=enabled -Dvideotoolbox-gl=enabled -Db_lundef=true)
     fi
     # Not installed: the install path would become part of the library's version information.
     meson_compile "$1" --default-library=shared -Dgpl=false -Dlibmpv=true -Dcplayer=false -Dbuild-date=false \
@@ -224,6 +225,16 @@ case "${1:-all}" in
 esac
 
 fetch
+if [ $OS = macos ]; then
+    # Homebrew's Python does not accept extra packages, so Meson and the Jinja2 that libplacebo's
+    # build needs get an environment of their own.
+    VENV=$ROOT/.toolchain/python
+    if [ ! -x "$VENV/bin/meson" ]; then
+        python3 -m venv "$VENV"
+        "$VENV/bin/pip" install --quiet --disable-pip-version-check meson==1.12.1 jinja2==3.1.6
+    fi
+    export PATH=$VENV/bin:$PATH
+fi
 mkdir -p "$SRC" "$OBJ" "$PREFIX"
 extract
 component zlib

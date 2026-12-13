@@ -7,6 +7,7 @@ a protocol or a filter fails here and not on a user's machine.
 """
 
 import ctypes as c
+import faulthandler
 import json
 import os
 import struct
@@ -152,6 +153,8 @@ def check_subtitles(lib, folder, clip):
 
 
 def main():
+    # A call into the library can block forever. Show where, and fail instead of waiting.
+    faulthandler.dump_traceback_later(300, exit=True)
     lib = load(sys.argv[1])
     check_features(lib)
     with tempfile.TemporaryDirectory() as folder:

@@ -1,0 +1,65 @@
+Allow libmpv to be built for macOS without the Swift sources.
+
+With -Dcocoa=enabled -Dswift-build=disabled mpv 0.42.0 does not compile, because the clipboard
+backend wraps osdep/mac/clipboard.swift, and the result does not load, because functions that
+forward to Swift classes are called but not defined. The Swift sources implement mpv's own window,
+menus, media keys and clipboard, which an application that embeds libmpv provides itself.
+
+The internal "mac" client is not created either. Only the Swift code destroys it, and
+mpv_terminate_destroy() waits until every client is gone.
+
+--- a/meson.build
++++ b/meson.build
+@@ -437,8 +437,7 @@
+     path_source += files('osdep/path-mac.m')
+     sources += files('osdep/language-mac.c',
+                      'osdep/utils-mac.c',
+-                     'osdep/mac/app_bridge.m',
+-                     'player/clipboard/clipboard-mac.m')
++                     'osdep/mac/app_bridge.m')
+     main_fn_source = files('osdep/main-fn-mac.c')
+ endif
+ 
+@@ -1629,6 +1628,9 @@
+     error_message: 'A suitable macos sdk version or swift version could not be found!',
+ )
+ features += {'swift': swift.allowed()}
++if features['cocoa'] and features['swift']
++    sources += files('player/clipboard/clipboard-mac.m')
++endif
+ 
+ if features['cocoa'] and not features['swift'] and get_option('cplayer')
+     error('cplayer enabled but no suitable swift version could be found or was disabled!')
+--- a/player/clipboard/clipboard.c
++++ b/player/clipboard/clipboard.c
+@@ -40,7 +40,7 @@
+ #if HAVE_WIN32_DESKTOP
+     &clipboard_backend_win32,
+ #endif
+-#if HAVE_COCOA
++#if HAVE_COCOA && HAVE_SWIFT
+     &clipboard_backend_mac,
+ #endif
+ #if HAVE_WAYLAND && HAVE_WAYLAND_PROTOCOLS_1_39
+--- a/player/main.c
++++ b/player/main.c
+@@ -417,7 +417,7 @@
+ 
+     MP_STATS(mpctx, "start init");
+ 
+-#if HAVE_COCOA
++#if HAVE_COCOA && HAVE_SWIFT
+     mpv_handle *ctx = mp_new_client(mpctx->clients, "mac");
+     cocoa_set_mpv_handle(ctx);
+ #endif
+--- a/osdep/mac/app_bridge.m
++++ b/osdep/mac/app_bridge.m
+@@ -165,4 +165,8 @@
+ {
+     return [(Application *)[Application sharedApplication] main:argc :argv];
+ }
++#else
++void cocoa_init_media_keys(void) {}
++void cocoa_uninit_media_keys(void) {}
++void cocoa_set_input_context(struct input_ctx *input_context) {}
+ #endif

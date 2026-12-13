@@ -1,0 +1,16 @@
+Link the IOSurface framework for VideoToolbox with OpenGL.
+
+video/out/hwdec/hwdec_mac_gl.c calls IOSurface functions, but mpv 0.42.0 does not link the
+framework. mpv allows undefined symbols in shared libraries (b_lundef=false), so this would only
+show up as a crash when hardware decoding starts.
+
+--- a/meson.build
++++ b/meson.build
+@@ -1567,6 +1567,7 @@
+     sources += files('video/out/hwdec/hwdec_vt.c')
+ endif
+ if features['videotoolbox-gl']
++    dependencies += dependency('appleframeworks', modules: ['IOSurface'])
+     sources += files('video/out/hwdec/hwdec_mac_gl.c')
+ endif
+ if features['videotoolbox-pl']

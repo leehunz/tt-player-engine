@@ -24,7 +24,7 @@ so other applications can use it too.
 | Subtitles with libass, using system fonts | Blu-ray and DVD menus, capture devices, scripting |
 | LGPL filters | GPL-only filters such as `hqdn3d` and `eq` |
 
-There are two small changes to the upstream sources. Each file in [patches](patches) explains its reason.
+There are a few small changes to the upstream sources. Each file in [patches](patches) explains its reason.
 
 ## Build
 
@@ -39,11 +39,12 @@ The first run downloads a private copy of MSYS2 into `.toolchain/`. Nothing is i
 macOS 11 or later, with the Xcode command line tools:
 
 ```sh
-brew install meson ninja nasm pkgconf
+brew install python ninja nasm pkgconf
 ./build.sh
 ```
 
-The macOS build has not been tested yet.
+The library is built for the architecture of the Mac. CI builds and tests it on Apple silicon; hardware decoding on
+macOS has not been tested yet.
 
 The results are written to `dist/`:
 

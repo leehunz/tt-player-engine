@@ -17,6 +17,7 @@ jobs:
       matrix:
         os: [windows-2025, macos-15]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Build on Windows
@@ -26,7 +27,7 @@ jobs:
       - name: Build on macOS
         if: runner.os == 'macOS'
         run: |
-          brew install meson ninja nasm pkgconf
+          brew install python ninja nasm pkgconf
           ./build.sh
       - uses: actions/upload-artifact@v7
         with:
