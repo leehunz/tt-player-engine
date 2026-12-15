@@ -4,6 +4,10 @@
 #   ./build.sh            build everything, test the result, and write the release files to dist/
 #   ./build.sh fetch      only download and verify the pinned sources into cache/
 #   ./build.sh clean      remove build/ (the downloads in cache/ are kept)
+#   ./build.sh universal  macOS: join the arm64 and x86_64 zips in dist/ into one universal zip
+#
+# macOS builds for the architecture of the Mac. `--arch x86_64` on Apple silicon cross-compiles for Intel Macs;
+# testing that result needs Rosetta (softwareupdate --install-rosetta).
 #
 # Windows: run it through build.ps1, which sets up a private MSYS2 (CLANG64) environment.
 # macOS:   needs Xcode command line tools and `brew install python ninja nasm pkgconf`.
@@ -14,11 +18,19 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+usage() { echo "Usage: $0 [--arch arm64|x86_64] [fetch|clean|universal]" >&2; exit 1; }
+ARCH= TASK=all
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --arch) [ $# -ge 2 ] || usage; ARCH=$2; shift ;;
+        fetch | clean | universal) TASK=$1 ;;
+        *) usage ;;
+    esac
+    shift
+done
+
 ROOT=$(pwd -P)
 CACHE=$ROOT/cache
-SRC=$ROOT/build/src
-OBJ=$ROOT/build/obj
-PREFIX=$ROOT/build/prefix
 DIST=$ROOT/dist
 VERSION=$(cat VERSION)
 JOBS=$(getconf _NPROCESSORS_ONLN)
@@ -26,19 +38,46 @@ JOBS=$(getconf _NPROCESSORS_ONLN)
 case "$(uname -s)" in
     MINGW* | MSYS*)
         [ "${MSYSTEM:-}" = CLANG64 ] || { echo "Run build.ps1, or use the MSYS2 CLANG64 shell." >&2; exit 1; }
+        [ "${ARCH:-x64}" = x64 ] || { echo "Windows builds only x64." >&2; exit 1; }
         OS=windows ARCH=x64 LIB=libmpv-2.dll
         ;;
     Darwin)
-        OS=macos ARCH=$(uname -m) LIB=libmpv.2.dylib
+        OS=macos LIB=libmpv.2.dylib ARCH=${ARCH:-$(uname -m)}
+        case "$ARCH" in arm64 | x86_64) ;; *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;; esac
         export MACOSX_DEPLOYMENT_TARGET=11.0
         ;;
     *) echo "Unsupported system: $(uname -s)" >&2; exit 1 ;;
 esac
+# Each architecture builds in a folder of its own, so that an arm64 and an x86_64 build can live side by side.
+BUILD=$ROOT/build/$ARCH
+SRC=$BUILD/src
+OBJ=$BUILD/obj
+PREFIX=$BUILD/prefix
 export CC=clang CXX=clang++
 export PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig
 # Identical sources should give identical output, so no build dates or local paths go into the binary.
 export SOURCE_DATE_EPOCH=0
 export CFLAGS="-ffile-prefix-map=$ROOT=." CXXFLAGS="-ffile-prefix-map=$ROOT=."
+
+# macOS for the other architecture (Intel on Apple silicon, or the reverse). Apple's clang builds for any of them
+# with -arch. Meson needs a cross file, because some recipes choose their assembly by the target CPU.
+CROSS=
+if [ $OS = macos ] && [ "$ARCH" != "$(uname -m)" ]; then
+    CROSS=$BUILD/cross.ini
+    export CFLAGS="-arch $ARCH $CFLAGS" CXXFLAGS="-arch $ARCH $CXXFLAGS" LDFLAGS="-arch $ARCH"
+fi
+
+# The Python that loads the library in scripts/smoke_test.py must have the library's architecture. Xcode's Python
+# is universal, so `arch` can start its x86_64 half (under Rosetta on Apple silicon).
+smoke_test() { # library, architecture
+    if [ $OS = macos ] && [ "$2" != "$(uname -m)" ]; then
+        arch "-$2" /usr/bin/true 2>/dev/null ||
+            { echo "This Mac cannot run $2 code to test the library (on Apple silicon: softwareupdate --install-rosetta)" >&2; exit 1; }
+        arch "-$2" "$(xcrun -f python3)" "$ROOT/scripts/smoke_test.py" "$1"
+    else
+        python3 "$ROOT/scripts/smoke_test.py" "$1"
+    fi
+}
 
 # Prints "name|version|license|license files|sha256|url" for every entry of sources.txt.
 sources() { sed -e '/^#/d' -e '/^ *$/d' -e 's/ *| */|/g' "$ROOT/sources.txt"; }
@@ -114,6 +153,9 @@ meson_build() {
 meson_compile() {
     local src=$1
     shift
+    # Relative to the component's folder in $OBJ: mpv records its configure command in the library,
+    # and a local path must not end up there.
+    [ -z "$CROSS" ] || set -- --cross-file=../../cross.ini "$@"
     meson setup . "$src" --libdir=lib --buildtype=release --default-library=static \
         --prefer-static --wrap-mode=nodownload --auto-features=disabled -Db_ndebug=true "$@"
     ninja -j "$JOBS"
@@ -135,6 +177,45 @@ build_zlib() {
     fi
 }
 
+# Meson reads the target and the compiler flags of a cross build from this file, not from the environment.
+write_cross_file() {
+    local args="'-arch', '$ARCH', '-ffile-prefix-map=$ROOT=.'"
+    cat >"$CROSS" <<INI
+[binaries]
+c = 'clang'
+cpp = 'clang++'
+objc = 'clang'
+objcpp = 'clang++'
+ar = 'ar'
+strip = 'strip'
+pkg-config = 'pkgconf'
+nasm = 'nasm'
+
+[built-in options]
+c_args = [$args]
+cpp_args = [$args]
+objc_args = [$args]
+objcpp_args = [$args]
+c_link_args = ['-arch', '$ARCH']
+cpp_link_args = ['-arch', '$ARCH']
+objc_link_args = ['-arch', '$ARCH']
+objcpp_link_args = ['-arch', '$ARCH']
+
+[properties]
+pkg_config_libdir = ['$PREFIX/lib/pkgconfig']
+# Meson would run test programs through Rosetta. The build must not depend on it.
+needs_exe_wrapper = true
+
+[host_machine]
+system = 'darwin'
+subsystem = 'macos'
+kernel = 'xnu'
+cpu_family = '$([ "$ARCH" = arm64 ] && echo aarch64 || echo x86_64)'
+cpu = '$ARCH'
+endian = 'little'
+INI
+}
+
 build_dav1d() { meson_build "$1" -Denable_tools=false -Denable_tests=false; }
 
 build_nv_codec_headers() {
@@ -154,8 +235,9 @@ build_ffmpeg() {
             --enable-ffnvcodec --enable-cuda --enable-cuda-llvm --enable-nvdec --ar=llvm-ar --nm=llvm-nm)
     else
         options=(--enable-pthreads --enable-securetransport --enable-videotoolbox --enable-audiotoolbox)
+        [ -z "$CROSS" ] || options+=(--enable-cross-compile --target-os=darwin --extra-ldflags="$LDFLAGS")
     fi
-    "$1/configure" --prefix="$PREFIX" --arch="$(uname -m)" --cc=clang --cxx=clang++ \
+    "$1/configure" --prefix="$PREFIX" --arch="$ARCH" --cc=clang --cxx=clang++ \
         --pkg-config=pkgconf --pkg-config-flags=--static --extra-cflags="$CFLAGS" \
         --enable-static --disable-shared --disable-autodetect --disable-programs --disable-doc --disable-debug \
         --disable-indevs --enable-indev=lavfi --disable-outdevs --enable-zlib --enable-libdav1d --enable-libxml2 --disable-encoders --enable-encoder=png,mjpeg \
@@ -177,7 +259,8 @@ build_harfbuzz() {
 build_fribidi() { meson_build "$1" -Ddocs=false -Dbin=false -Dtests=false; }
 
 build_libunibreak() {
-    CFLAGS="-O2 $CFLAGS" "$1/configure" --prefix="$PREFIX" --disable-shared --enable-static
+    CFLAGS="-O2 $CFLAGS" "$1/configure" --prefix="$PREFIX" --disable-shared --enable-static \
+        ${CROSS:+--host="$ARCH-apple-darwin"}
     make -j "$JOBS" install
 }
 
@@ -217,11 +300,14 @@ build_mpv() {
         -Dlibavdevice=enabled -Dzlib=enabled -Dvector=enabled -Dplain-gl=enabled "${options[@]}"
 }
 
-case "${1:-all}" in
+case "$TASK" in
     fetch) fetch; exit ;;
     clean) rm -rf "${ROOT:?}/build"; exit ;;
-    all) ;;
-    *) echo "Usage: $0 [fetch|clean]" >&2; exit 1 ;;
+    universal)
+        [ $OS = macos ] || { echo "universal is for macOS." >&2; exit 1; }
+        . scripts/universal.sh
+        exit
+        ;;
 esac
 
 fetch
@@ -236,6 +322,7 @@ if [ $OS = macos ]; then
     export PATH=$VENV/bin:$PATH
 fi
 mkdir -p "$SRC" "$OBJ" "$PREFIX"
+[ -z "$CROSS" ] || write_cross_file
 extract
 component zlib
 component dav1d

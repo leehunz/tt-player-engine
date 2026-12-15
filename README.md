@@ -43,18 +43,28 @@ brew install python ninja nasm pkgconf
 ./build.sh
 ```
 
-The library is built for the architecture of the Mac. CI builds and tests it on Apple silicon; hardware decoding on
-macOS has not been tested yet.
+The library is built for the architecture of the Mac. For Intel Macs, cross-compile on Apple silicon and join both
+into one universal library:
+
+```sh
+./build.sh                 # arm64
+./build.sh --arch x86_64   # Intel; the smoke test runs under Rosetta (softwareupdate --install-rosetta)
+./build.sh universal       # joins the two zips in dist/ and tests both halves
+```
+
+CI builds all three on Apple silicon. Hardware decoding (VideoToolbox) has been tried in TT Player on Apple silicon;
+the x86_64 library has not been tried on a real Intel Mac yet.
 
 The results are written to `dist/`:
 
 | File | Content |
 | --- | --- |
 | `tt-player-engine-<version>-<os>-<arch>.zip` | The library, `NOTICE.txt` with all licenses, and `BUILD-INFO.txt` with the compiler and the configuration |
+| `tt-player-engine-<version>-macos-universal.zip` | The same for arm64 and x86_64 in one library (`./build.sh universal`) |
 | `tt-player-engine-<version>-source.tar` | All source archives, patches and build scripts. It builds without this repository |
 
 Run `build.ps1 clean` or `./build.sh clean` first if the files are for a release: an incremental build can pick
-up leftovers of an earlier one. Two clean builds with the same compiler give an identical library on Windows.
+up leftovers of an earlier one. Each architecture builds in `build/<arch>/`. Two clean builds with the same compiler give an identical library on Windows.
 
 Before packaging, [scripts/check.sh](scripts/check.sh) verifies the license configuration and the
 dependencies, and [scripts/smoke_test.py](scripts/smoke_test.py) plays generated files with the new library.

@@ -15,7 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
+        include:
+          - { name: windows-x64, os: windows-2025 }
+          - { name: macos-arm64, os: macos-15 }
+          # Intel Macs: cross-compiled on Apple silicon and tested under Rosetta.
+          - { name: macos-x86_64, os: macos-15, arch: x86_64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -26,18 +30,46 @@ jobs:
         run: ./build.ps1
       - name: Build on macOS
         if: runner.os == 'macOS'
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           brew install python ninja nasm pkgconf
-          ./build.sh
+          if [ -n "$ARCH" ]; then
+            sudo softwareupdate --install-rosetta --agree-to-license
+            ./build.sh --arch "$ARCH"
+          else
+            ./build.sh
+          fi
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ runner.os }}
+          name: ${{ matrix.name }}
           path: dist/
+
+  # One library for every Mac. The application ships this one.
+  universal:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: macos-*
+          merge-multiple: true
+          path: dist
+      - name: Join and test both architectures
+        run: |
+          sudo softwareupdate --install-rosetta --agree-to-license
+          ./build.sh universal
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-universal
+          path: dist/*-macos-universal.zip
 
   # A draft, so that a person looks at the files before they become public.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, universal]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,7 +86,8 @@ jobs:
           [ "$GITHUB_REF_NAME" = "v$(cat VERSION)" ] || { echo "The tag does not match VERSION"; exit 1; }
           # Both systems bundle the same sources, so one source archive is enough.
           mkdir release
-          cp artifacts/Windows/*.zip artifacts/Windows/*-source.tar artifacts/macOS/*.zip release/
+          cp artifacts/windows-x64/*.zip artifacts/windows-x64/*-source.tar artifacts/macos-arm64/*.zip \
+            artifacts/macos-x86_64/*.zip artifacts/macos-universal/*.zip release/
           (cd release && sha256sum * >SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" --draft --title "TT Player engine $(cat VERSION)" \
             --notes "See NOTICE.txt in the zip files for the licenses. The source archive contains everything the libraries were built from." \

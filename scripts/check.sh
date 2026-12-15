@@ -1,7 +1,7 @@
 # Sourced by build.sh. Stops the build when the library is not what the README promises.
 
-OUT=$ROOT/build/out
-rm -rf "${ROOT:?}/build/out"
+OUT=$BUILD/out
+rm -rf "${BUILD:?}/out"
 mkdir -p "$OUT"
 cp "$OBJ/mpv/$LIB" "$OUT/$LIB"
 if [ $OS = windows ]; then
@@ -40,5 +40,5 @@ for decoder in ASS SUBRIP WEBVTT MOVTEXT PGSSUB DVDSUB DVBSUB SAMI CCAPTION; do
     grep -q "^#define CONFIG_${decoder}_DECODER 1" "$OBJ/ffmpeg/config_components.h" || fail "no $decoder subtitle decoder"
 done
 
-python3 scripts/smoke_test.py "$OUT/$LIB"
+smoke_test "$OUT/$LIB" "$ARCH"
 echo "== checks passed: $LIB, $(($(wc -c <"$OUT/$LIB") / 1024 / 1024)) MB"

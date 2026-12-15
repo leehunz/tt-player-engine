@@ -1,7 +1,7 @@
 # Sourced by build.sh. Writes the release files to dist/:
 #   tt-player-engine-<version>-<os>-<arch>.zip   the library, NOTICE.txt and BUILD-INFO.txt
 #   tt-player-engine-<version>-source.tar        the complete corresponding source: archives, patches, build scripts
-#   SHA256SUMS-<os>.txt
+#   SHA256SUMS-<os>-<arch>.txt
 
 NAME=tt-player-engine-$VERSION
 REPO=https://github.com/leehunz/tt-player-engine
@@ -89,8 +89,8 @@ mkdir -p "$DIST"
 python3 scripts/archive.py "$DIST/$NAME-$OS-$ARCH.zip" "$OUT"
 
 # Only the archives that sources.txt names, so that leftovers in cache/ never end up in a release.
-BUNDLE=$ROOT/build/bundle
-rm -rf "${ROOT:?}/build/bundle"
+BUNDLE=$BUILD/bundle
+rm -rf "${BUILD:?}/bundle"
 mkdir -p "$BUNDLE/$NAME-source/cache"
 cp -R README.md LICENSE VERSION sources.txt build.sh build.ps1 scripts patches licenses "$BUNDLE/$NAME-source/"
 sources | while IFS='|' read -r name version _ _ _ url; do
@@ -100,4 +100,4 @@ python3 scripts/archive.py "$DIST/$NAME-source.tar" "$BUNDLE/$NAME-source"
 
 for file in "$NAME-$OS-$ARCH.zip" "$NAME-source.tar"; do
     echo "$(sha256 "$DIST/$file")  $file"
-done | tee "$DIST/SHA256SUMS-$OS.txt"
+done | tee "$DIST/SHA256SUMS-$OS-$ARCH.txt"
