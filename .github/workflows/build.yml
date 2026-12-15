@@ -89,6 +89,6 @@ jobs:
           cp artifacts/windows-x64/*.zip artifacts/windows-x64/*-source.tar artifacts/macos-arm64/*.zip \
             artifacts/macos-x86_64/*.zip artifacts/macos-universal/*.zip release/
           (cd release && sha256sum * >SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" --draft --title "TT Player engine $(cat VERSION)" \
+          gh release create "$GITHUB_REF_NAME" --draft --title "TT Video engine $(cat VERSION)" \
             --notes "See NOTICE.txt in the zip files for the licenses. The source archive contains everything the libraries were built from." \
             release/*

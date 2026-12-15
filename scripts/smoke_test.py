@@ -2,7 +2,7 @@
 
 Usage: python3 smoke_test.py <path to libmpv>
 
-It covers what TT Player relies on, so a component update that silently drops a decoder,
+It covers what TT Video relies on, so a component update that silently drops a decoder,
 a protocol or a filter fails here and not on a user's machine.
 """
 
@@ -138,7 +138,7 @@ def check_subtitles(lib, folder, clip):
     """A screenshot with a subtitle has to differ from one without it."""
     subtitle = os.path.join(folder, "line.srt")
     with open(subtitle, "w", encoding="utf-8") as file:
-        file.write("1\n00:00:00,000 --> 00:00:09,000\nTT Player 자막\n")
+        file.write("1\n00:00:00,000 --> 00:00:09,000\nTT Video 자막\n")
     pictures = []
     for visible in ("yes", "no"):
         picture = os.path.join(folder, f"{visible}.png")

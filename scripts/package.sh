@@ -1,10 +1,10 @@
 # Sourced by build.sh. Writes the release files to dist/:
-#   tt-player-engine-<version>-<os>-<arch>.zip   the library, NOTICE.txt and BUILD-INFO.txt
-#   tt-player-engine-<version>-source.tar        the complete corresponding source: archives, patches, build scripts
+#   tt-video-engine-<version>-<os>-<arch>.zip   the library, NOTICE.txt and BUILD-INFO.txt
+#   tt-video-engine-<version>-source.tar        the complete corresponding source: archives, patches, build scripts
 #   SHA256SUMS-<os>-<arch>.txt
 
-NAME=tt-player-engine-$VERSION
-REPO=https://github.com/leehunz/tt-player-engine
+NAME=tt-video-engine-$VERSION
+REPO=https://github.com/leehunz/tt-video-engine
 
 heading() { printf '\n%s\n%s\n%s\n' "${RULE//-/=}" "$1" "$RULE"; }
 RULE=-------------------------------------------------------------------------------
@@ -24,7 +24,7 @@ shipped() {
 
 write_notice() {
     cat <<TEXT
-TT Player engine $VERSION
+TT Video engine $VERSION
 
 $LIB is mpv, linked together with FFmpeg and the other libraries listed below.
 As a whole it is licensed under the GNU Lesser General Public License, version 2.1
@@ -64,7 +64,7 @@ TEXT
 }
 
 write_build_info() {
-    echo "TT Player engine $VERSION ($OS $ARCH)"
+    echo "TT Video engine $VERSION ($OS $ARCH)"
     echo
     echo "Compiler"
     clang --version | head -n 1

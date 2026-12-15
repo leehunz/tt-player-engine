@@ -1,9 +1,9 @@
 # Sourced by build.sh universal. Joins the arm64 and x86_64 builds in dist/ into one library for every Mac:
-#   tt-player-engine-<version>-macos-universal.zip   the universal library, NOTICE.txt and BUILD-INFO.txt
+#   tt-video-engine-<version>-macos-universal.zip   the universal library, NOTICE.txt and BUILD-INFO.txt
 #   SHA256SUMS-macos-universal.txt
 # Build both first: `./build.sh` and `./build.sh --arch x86_64` (or download them from the release).
 
-NAME=tt-player-engine-$VERSION
+NAME=tt-video-engine-$VERSION
 UNI=$ROOT/build/universal
 rm -rf "${ROOT:?}/build/universal"
 mkdir -p "$UNI/out"

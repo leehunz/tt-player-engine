@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the TT Player engine: one LGPL libmpv library with FFmpeg and libass linked into it.
+# Builds the TT Video engine: one LGPL libmpv library with FFmpeg and libass linked into it.
 #
 #   ./build.sh            build everything, test the result, and write the release files to dist/
 #   ./build.sh fetch      only download and verify the pinned sources into cache/
@@ -283,7 +283,7 @@ build_vulkan_headers() {
     cp -R "$1/include/vulkan" "$1/include/vk_video" "$PREFIX/include/"
 }
 
-# mpv needs libplacebo for colour handling, but TT Player draws through mpv's own OpenGL renderer,
+# mpv needs libplacebo for colour handling, but TT Video draws through mpv's own OpenGL renderer,
 # so none of libplacebo's GPU backends are built.
 build_libplacebo() { CPATH=$PREFIX/include meson_build "$1" -Ddemos=false; }
 

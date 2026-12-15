@@ -1,6 +1,6 @@
-# TT Player engine
+# TT Video engine
 
-The playback engine of TT Player: [mpv](https://mpv.io) as a library, with [FFmpeg](https://ffmpeg.org),
+The playback engine of TT Video: [mpv](https://mpv.io) as a library, with [FFmpeg](https://ffmpeg.org),
 [libass](https://github.com/libass/libass) and everything else it needs linked into one file.
 
 - **One file.** `libmpv-2.dll` on Windows and `libmpv.2.dylib` on macOS. It only depends on libraries that
@@ -52,16 +52,19 @@ into one universal library:
 ./build.sh universal       # joins the two zips in dist/ and tests both halves
 ```
 
-CI builds all three on Apple silicon. Hardware decoding (VideoToolbox) has been tried in TT Player on Apple silicon;
+CI builds all three on Apple silicon. Hardware decoding (VideoToolbox) has been tried in TT Video on Apple silicon;
 the x86_64 library has not been tried on a real Intel Mac yet.
 
 The results are written to `dist/`:
 
 | File | Content |
 | --- | --- |
-| `tt-player-engine-<version>-<os>-<arch>.zip` | The library, `NOTICE.txt` with all licenses, and `BUILD-INFO.txt` with the compiler and the configuration |
-| `tt-player-engine-<version>-macos-universal.zip` | The same for arm64 and x86_64 in one library (`./build.sh universal`) |
-| `tt-player-engine-<version>-source.tar` | All source archives, patches and build scripts. It builds without this repository |
+| `tt-video-engine-<version>-<os>-<arch>.zip` | The library, `NOTICE.txt` with all licenses, and `BUILD-INFO.txt` with the compiler and the configuration |
+| `tt-video-engine-<version>-macos-universal.zip` | The same for arm64 and x86_64 in one library (`./build.sh universal`) |
+| `tt-video-engine-<version>-source.tar` | All source archives, patches and build scripts. It builds without this repository |
+
+The app was called TT Player until December 2026. Releases up to 0.42.0-2 were built under that name: their
+files have been renamed, but `NOTICE.txt`, `BUILD-INFO.txt` and the build scripts inside still use the old name.
 
 Run `build.ps1 clean` or `./build.sh clean` first if the files are for a release: an incremental build can pick
 up leftovers of an earlier one. Each architecture builds in `build/<arch>/`. Two clean builds with the same compiler give an identical library on Windows.
