@@ -39,11 +39,13 @@ case "$(uname -s)" in
     MINGW* | MSYS*)
         [ "${MSYSTEM:-}" = CLANG64 ] || { echo "Run build.ps1, or use the MSYS2 CLANG64 shell." >&2; exit 1; }
         [ "${ARCH:-x64}" = x64 ] || { echo "Windows builds only x64." >&2; exit 1; }
-        OS=windows ARCH=x64 LIB=libmpv-2.dll
+        # ARCH names the release file. CPU is the name FFmpeg understands.
+        OS=windows ARCH=x64 CPU=$(uname -m) LIB=libmpv-2.dll
         ;;
     Darwin)
         OS=macos LIB=libmpv.2.dylib ARCH=${ARCH:-$(uname -m)}
         case "$ARCH" in arm64 | x86_64) ;; *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;; esac
+        CPU=$ARCH
         export MACOSX_DEPLOYMENT_TARGET=11.0
         ;;
     *) echo "Unsupported system: $(uname -s)" >&2; exit 1 ;;
@@ -237,7 +239,7 @@ build_ffmpeg() {
         options=(--enable-pthreads --enable-securetransport --enable-videotoolbox --enable-audiotoolbox)
         [ -z "$CROSS" ] || options+=(--enable-cross-compile --target-os=darwin --extra-ldflags="$LDFLAGS")
     fi
-    "$1/configure" --prefix="$PREFIX" --arch="$ARCH" --cc=clang --cxx=clang++ \
+    "$1/configure" --prefix="$PREFIX" --arch="$CPU" --cc=clang --cxx=clang++ \
         --pkg-config=pkgconf --pkg-config-flags=--static --extra-cflags="$CFLAGS" \
         --enable-static --disable-shared --disable-autodetect --disable-programs --disable-doc --disable-debug \
         --disable-indevs --enable-indev=lavfi --disable-outdevs --enable-zlib --enable-libdav1d --enable-libxml2 --disable-encoders --enable-encoder=png,mjpeg \
